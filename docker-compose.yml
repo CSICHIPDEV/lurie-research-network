@@ -1,0 +1,66 @@
+services:
+  researchhub-db:
+    image: postgres:16-alpine
+    container_name: researchhub-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: researchhub
+      POSTGRES_PASSWORD: researchhub_secret
+      POSTGRES_DB: researchhub
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U researchhub -d researchhub"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  researchhub-api:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api
+    container_name: researchhub-api
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL: postgresql://researchhub:researchhub_secret@researchhub-db:5432/researchhub
+      API_PORT: "4000"
+      NODE_ENV: development
+      JWT_SECRET: dev-secret-change-in-production
+      ADMIN_EMAIL: admin@researchhub.local
+      ADMIN_PASSWORD: admin123
+      UPLOAD_DIR: ./uploads
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      researchhub-db:
+        condition: service_healthy
+
+  researchhub-web:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.web
+    container_name: researchhub-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    depends_on:
+      - researchhub-api
+
+  researchhub-adminer:
+    image: adminer:latest
+    container_name: researchhub-adminer
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    depends_on:
+      - researchhub-db
+
+volumes:
+  pgdata:
+  uploads:

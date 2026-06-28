@@ -1,0 +1,281 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("researcher")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  researcherProfile   ResearcherProfile?
+  auditLogs           AuditLog[]
+  passwordResetTokens PasswordResetToken[]
+}
+
+model Department {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  researcherProfiles ResearcherProfile[]
+  publications       Publication[]
+  projects           Project[]
+}
+
+model ResearcherProfile {
+  id           String   @id @default(uuid())
+  userId       String?  @unique
+  firstName    String
+  lastName     String
+  credentials  String?
+  title        String?
+  institution  String?
+  shortBio     String?
+  longBio      String?
+  researchMission String?
+  education    String?
+  careerSummary String?
+  email        String?
+  phone        String?
+  officeLocation String?
+  orcid        String?
+  pubmed       String?
+  googleScholar String?
+  linkedin     String?
+  personalWebsite String?
+  photoUrl     String?
+  status       String   @default("draft")
+  visibility   String   @default("internal")
+  verified     Boolean  @default(false)
+  lastReviewed DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user                  User?                 @relation(fields: [userId], references: [id])
+  department            Department?           @relation(fields: [departmentId], references: [id])
+  departmentId          String?
+  expertiseTags         ResearcherExpertise[]
+  publicationLinks      PublicationResearcher[]
+  projects              ProjectResearcher[]
+  procedureServices     ProcedureService[]
+  mediaAssets           MediaAsset[]
+  collaborationRequests CollaborationRequest[]
+  approvalLogs          ApprovalLog[]
+}
+
+model ExpertiseTag {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  category    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  researchers  ResearcherExpertise[]
+  publications PublicationExpertise[]
+}
+
+model ResearcherExpertise {
+  id          String   @id @default(uuid())
+  researcherId String
+  tagId       String
+  createdAt   DateTime @default(now())
+
+  researcher ResearcherProfile @relation(fields: [researcherId], references: [id], onDelete: Cascade)
+  tag        ExpertiseTag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([researcherId, tagId])
+}
+
+model Publication {
+  id              String   @id @default(uuid())
+  title           String
+  authors         String?
+  abstract        String?
+  journal         String?
+  conference      String?
+  publicationDate DateTime?
+  doi             String?
+  pubmedId        String?
+  externalLink    String?
+  pdfUrl          String?
+  keywords        String?
+  researchAreas   String?
+  fundingSource   String?
+  citationCount   Int      @default(0)
+  visibility      String   @default("internal")
+  status          String   @default("draft")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+
+  researchers  PublicationResearcher[]
+  expertiseTags PublicationExpertise[]
+}
+
+model PublicationResearcher {
+  id            String   @id @default(uuid())
+  publicationId String
+  researcherId  String
+  isPrimary     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  publication Publication        @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  researcher  ResearcherProfile  @relation(fields: [researcherId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, researcherId])
+}
+
+model PublicationExpertise {
+  id            String   @id @default(uuid())
+  publicationId String
+  tagId         String
+  createdAt     DateTime @default(now())
+
+  publication Publication  @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  tag         ExpertiseTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, tagId])
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  status      String   @default("active")
+  startDate   DateTime?
+  endDate     DateTime?
+  fundingSource String?
+  visibility  String   @default("internal")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+
+  researchers ProjectResearcher[]
+}
+
+model ProjectResearcher {
+  id          String   @id @default(uuid())
+  projectId   String
+  researcherId String
+  role        String?
+  createdAt   DateTime @default(now())
+
+  project    Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  researcher ResearcherProfile  @relation(fields: [researcherId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, researcherId])
+}
+
+model ProcedureService {
+  id              String   @id @default(uuid())
+  name            String
+  description     String?
+  requiredForms   String?
+  turnaroundTime  String?
+  internalContact String?
+  sopLink         String?
+  visibility      String   @default("internal")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  researcherId String?
+  researcher   ResearcherProfile? @relation(fields: [researcherId], references: [id])
+}
+
+model MediaAsset {
+  id          String   @id @default(uuid())
+  fileName    String
+  filePath    String
+  mimeType    String
+  fileSize    Int
+  assetType   String
+  caption     String?
+  visibility  String   @default("internal")
+  createdAt   DateTime @default(now())
+
+  researcherId String?
+  researcher   ResearcherProfile? @relation(fields: [researcherId], references: [id])
+}
+
+model CollaborationRequest {
+  id              String   @id @default(uuid())
+  requesterName   String
+  requesterEmail  String
+  organization    String?
+  requestType     String
+  projectSummary  String?
+  timeline        String?
+  internalNotes   String?
+  status          String   @default("submitted")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  researcherId String?
+  researcher   ResearcherProfile? @relation(fields: [researcherId], references: [id])
+}
+
+model ApprovalLog {
+  id          String   @id @default(uuid())
+  entityType  String
+  entityId    String
+  action      String
+  fromStatus  String?
+  toStatus    String?
+  comment     String?
+  performedBy String
+  createdAt   DateTime @default(now())
+
+  researcherId String?
+  researcher   ResearcherProfile? @relation(fields: [researcherId], references: [id])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  action      String
+  entityType  String
+  entityId    String?
+  details     String?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  userId String?
+  user   User? @relation(fields: [userId], references: [id])
+}
+
+model SiteSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
